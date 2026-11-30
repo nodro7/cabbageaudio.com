@@ -51,6 +51,11 @@ Assign custom shortcuts to any command by clicking the cogwheel icon next to the
   - Default: `true`
   - Automatically compile .csd instruments when saving. Disable to compile manually via the Compile Cabbage Instrument command.
 
+- **Steal Focus** (`cabbage.stealFocus`)
+  - Default: `false`
+  - Controls whether Cabbage brings the other view to the front while you work. When enabled, compiling reveals the instrument UI and gives it keyboard focus, and edits made in the UI reveal the `.csd` editor. When disabled, focus stays in the view you are working in: compiling may still bring the instrument UI to the front, but it does not receive focus, and `.csd` changes made from the UI are applied in the background without raising the editor
+  - Double-clicking a widget in the instrument UI always jumps to its definition in the `.csd` editor, regardless of this setting
+
 - **Clear Console On Compile** (`cabbage.clearConsoleOnCompile`)
   - Default: `true`
   - Clear the console output each time Csound is compiled

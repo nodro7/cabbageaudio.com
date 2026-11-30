@@ -70,6 +70,13 @@ Why Csound?
 
 <details>
 <summary>
+Can I use an AI assistant to write Cabbage instruments?
+</summary>
+<p>Yes. Cabbage 3 runs inside VS Code, so you can pair it with an AI assistant while you work. Give the assistant the text-only Cabbage 3 documentation, especially <a href="https://cabbageaudio.com/llms-full.txt">llms-full.txt</a>, so it uses current Cabbage 3 syntax instead of guessing from Cabbage 2. See <a href="/docs/using/ai-assistants/">Using AI Assistants</a> for a recommended workflow.</p>
+</details>
+
+<details>
+<summary>
 Where is the source code?
 </summary>
 <p>The Cabbage extension for VS Code is developed in the open on <a href="https://github.com/rorywalsh/vscabbage">GitHub</a>. Cabbage 3 is open source. The extension is MIT, the framework is GPLv3.</p>
