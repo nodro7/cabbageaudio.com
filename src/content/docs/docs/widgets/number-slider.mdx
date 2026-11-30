@@ -8,6 +8,7 @@ import Automatable from "../../../../components/properties/automatable.astro";
 import Bounds from "../../../../components/properties/bounds.astro";
 import Channel from "../../../../components/properties/channel.astro";
 import Id from "../../../../components/properties/id.astro";
+import Label from "../../../../components/properties/label.astro";
 import Persistence from "../../../../components/properties/persistence.astro";
 import Popup from "../../../../components/properties/popup.astro";
 import Sensitivity from "../../../../components/properties/sensitivity.astro";
@@ -41,6 +42,13 @@ import ExampleCode from "../../../../components/docs/ExampleCode.astro";
 
 ### Id
 <Id />
+
+### Label
+<Label />
+
+:::note
+`numberSlider` shares its bounds between the label and the value. When `label.text` is set, the widget splits into two halves: `label.align` chooses the half that holds the caption (`auto` and `top` place it above the value, `bottom` places it below, and `left` or `right` places it beside the value). The value keeps the other half. Leave `label.text` empty to keep the value centred in the whole widget.
+:::
 
 ### Persistence
 <Persistence />

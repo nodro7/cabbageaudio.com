@@ -95,9 +95,11 @@ These tables describe the importer's current behavior. They are a practical refe
 | `items("A","B")` | `items: ["A", "B"]` | `text("A","B")` also becomes `items` for combo boxes and list boxes |
 | `text("Off","On")` | `label.text: { off: "Off", on: "On" }` | For button, infoButton, optionButton, and fileButton when two or more strings are supplied |
 | `text("...")` | `label.text: "..."` | Other widget types use a label; button-family widgets with one string also use a string |
+| `align(...)` | `numberSlider`: `label.align`; other widgets: `label.align` or `style.textAlign` | For `numberSlider`, `above` becomes `top` and `below` becomes `bottom` |
 | `colour(...)`, `color(...)` | `style.thumb.backgroundColor` on sliders; otherwise `style.backgroundColor` | RGB(A) values and recognized colour names are converted to CSS colours |
 | `colour:0(...)`, `colour:1(...)` | `style.off.backgroundColor`, `style.on.backgroundColor` | State-specific background colours |
-| `textColour(...)`, `fontColour(...)` | Slider: `style.label.fontColor`, `style.valueText.fontColor`; other widgets: `style.fontColor` | These two identifiers have different slider meanings |
+| `textColour(...)` | Slider and `numberSlider`: `style.label.fontColor`; other widgets: `style.fontColor` | Sets the caption colour |
+| `fontColour(...)` | Slider: `style.valueText.fontColor`; other widgets: `style.fontColor` | On `numberSlider`, sets the value text colour |
 | `outlineColour(...)`, `outlineThickness(n)` | Slider: `style.thumb.borderColor/borderWidth`; other widgets: `style.borderColor/borderWidth` | Verify each target widget's supported style paths |
 | `alpha(n)`, `corners(n)`, `shape("sharp"/"rounded")` | `style.opacity`, `style.borderRadius` | `shape` maps to radius `0` or `4`; other shape values are ignored |
 | `trackerColour(...)`, `trackerBackgroundColour(...)`, `trackerThickness(n)` | `style.track.fillColor`, `style.track.backgroundColor`, `style.track.width` | Intended for slider-like widgets |
