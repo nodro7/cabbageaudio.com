@@ -39,14 +39,30 @@ The framework assigns these directly on the widget instance; do not add them to 
 - **`this.vscode`**: The VS Code API instance when running from VS Code. It is `null`/`undefined` in plugin mode.
 - **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before the first `render()` call and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
 
-### Event Listener Methods
+### `mount(widgetDiv, mode)`
 
-- **`addEventListeners(widgetDiv)`**: Add all of the widget's event handlers here. Called once in performance mode.
-- **`addVsCodeEventListeners(widgetDiv, vs)`**: Optional. When running from VS Code, the framework calls this instead of `addEventListeners()` if it exists. `this.vscode` and `this.widgetDiv` are already assigned, and wrapper pointer-events have already been applied; most widgets just call `this.addEventListeners(widgetDiv)` from here.
+Optional. Called once per widget instance, after props are merged and after the wrapper has been added to the form. `mode` is either `'edit'` or `'performance'`, and is fixed for the lifetime of that instance.
 
-Event listeners are **only attached in performance mode**. Edit mode rebuilds widgets without calling `addEventListeners()`/`addVsCodeEventListeners()`, so do not attach listeners from `render()` or `getInnerHTML()`.
+Use `mount()` to:
+
+- attach the widget's own DOM to `widgetDiv` (a Preact/React root, a canvas, etc.),
+- register event listeners, choosing which ones apply to the current mode,
+- set up observers, timers or other resources that need the live DOM.
+
+`this.widgetDiv` and `this.vscode` are already assigned. Register performance-only listeners when `mode === 'performance'`; the framework handles dragging and selection in edit mode. Do not attach listeners from `render()` or `getInnerHTML()`.
 
 The framework owns wrapper pointer-events: it sets them to `none` when the widget is hidden or inactive, and `auto` otherwise. Widgets should not need to assign `widgetDiv.style.pointerEvents` themselves.
+
+### `unmount()`
+
+Optional. Called once when the widget is discarded — when it is deleted, or when the form is rebuilt for a mode or backend change. Implement it if `mount()` registered anything that outlives the widget's own subtree:
+
+- `document` / `window` listeners,
+- timers,
+- observers,
+- animation frames.
+
+Listeners attached to the widget's own wrapper or subtree do not need explicit cleanup; removing the wrapper is enough. Because each instance is mounted only once, `unmount()` is not required to undo a repeatable `mount()`.
 
 ### `getInnerHTML()`
 
@@ -54,13 +70,11 @@ Returns the inner HTML used to render the UI element. The element's size is dete
 
 `getInnerHTML()` is **optional when `render()` is implemented**. This is the pattern for widgets that render their own DOM (Preact, React, Web Components, canvas, etc.). The framework leaves the wrapper empty and lets `render()` create the content. For widgets that define `getInnerHTML()`, updates do not call it again; in-place renderers use `render()`, and plain HTML widgets are re-rendered by the framework.
 
-### `mount()` and `render()` *(in-place renderers)*
-
-`mount()` is an optional one-time setup hook. Use it when the widget needs to create something before its first render, such as a `<canvas>` and its 2D context. It runs once, after props are merged and after the wrapper is in the document, so `this.widgetDiv` and the final `bounds` are available.
+### `render()` *(in-place renderers)*
 
 Implementing `render()` marks the widget as an **in-place renderer**. The framework calls it after insertion (including in edit mode) and whenever values or properties change, instead of replacing the widget's `innerHTML`. It is the correct place to re-render any DOM the widget owns — canvas, Preact/React, Web Components, or plain DOM.
 
-Because `render()` can run in edit mode, it must not attach event listeners. Use `addEventListeners()` for that.
+`render()` should not attach event listeners; do that in `mount()`. It also must not return markup — `render()` owns its DOM and its return value is ignored.
 
 ### Lifecycle sequence
 
@@ -72,16 +86,16 @@ When a widget is inserted, the framework runs these steps in order:
 4. The widget's props are merged with the props from the CSD file.
 5. `getInnerHTML()` is called if it exists; the result is placed inside the wrapper.
 6. The wrapper is appended to the form.
-7. `mount()` is called if it exists. This runs once.
+7. `mount(widgetDiv, mode)` is called if it exists. This runs once.
 8. `render()` is called if it exists. This also runs in edit mode.
-9. `addVsCodeEventListeners()` or `addEventListeners()` is called in performance mode only.
-10. The wrapper's size, position and z-index are applied.
+9. The wrapper's size, position and z-index are applied.
+10. When the widget is discarded, `unmount()` is called if it exists.
 
-This means `this.widgetDiv` is available in both `mount()` and `render()`.
+Mode changes rebuild widgets rather than reusing instances, so `mode` is fixed for the lifetime of each widget.
 
 ### Reading the current mode
 
-Use `CabbageUtils` rather than importing internal state:
+`mount()` receives the mode directly. Use `CabbageUtils` when you need to read it later:
 
 ```js
 CabbageUtils.getCabbageMode();     // 'draggable' in edit mode, 'nonDraggable' in performance mode
