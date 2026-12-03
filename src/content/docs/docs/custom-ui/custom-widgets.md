@@ -110,6 +110,45 @@ The `opts` parameter is optional — you can call `CabbageUtils.createReactivePr
 
 > **Performance Note**: Don't use `onPropertyChange` to listen for `value` updates from Csound resulting from calls to `cabbageSetValue`. The `WidgetManager` automatically calls `updateCanvas()` for in-place widgets when channel values change, bypassing the reactive props system for efficiency. Value updates are sent as lightweight messages without full widget JSON, allowing high-frequency updates (e.g., for k-rate parameter changes) without overhead. Use reactive props for UI-driven property changes (like `visible`, `bounds`, or custom properties), not for high-frequency value streams.
 
+## Exporting plugins with custom widgets
+
+Plugin export does not copy your whole custom widget folder. At export time Cabbage:
+
+1. Parses the instrument's Cabbage JSON and collects the widget types it uses.
+2. Copies **all** built-in widget files, because `widgetTypes.js` imports them statically.
+3. Copies only the custom widget types actually used by the instrument.
+4. Bakes in the active widget kit, if one is selected (see [Widget Kits](/docs/custom-ui/widget-kits/)).
+
+Custom widget files are written to the plugin's `cabbage/widgets/` resource directory:
+
+* macOS: `/Library/CabbageAudio/PLUGIN_NAME/cabbage/widgets/`
+* Windows: `C:/ProgramData/CabbageAudio/PLUGIN_NAME/cabbage/widgets/`
+* Linux: `~/.config/CabbageAudio/PLUGIN_NAME/cabbage/widgets/`
+
+`PLUGIN_NAME` matches the exported plugin binary. See [Exporting Instruments](/docs/using/exporting/) for how the resource folder works.
+
+### File name and imports
+
+The exported plugin has no `customWidgetInfo` registry, so it falls back to auto-discovery and imports the widget by type name. Name the widget file after its type, using either form:
+
+- `myWidget.js` for type `myWidget`
+- `MyWidget.js` for type `myWidget`
+
+The editor can discover a file whose name differs from its type, but that file may not load in an exported plugin. Also use the stable imports provided by the export's import map:
+
+```js
+import { Cabbage } from "cabbage";
+import { CabbageUtils } from "cabbage/utils.js";
+```
+
+These resolve in both the editor and the exported plugin. Do not rely on `this.vscode` in plugin code — it is not available outside the editor. Pass `this.vscode` to APIs that accept it, where they safely ignore it in plugin mode.
+
+### Keep widgets self-contained
+
+Only the custom widget's own `.js` file is copied. Relative helper modules or other files next to it are **not** copied automatically. If a widget needs multiple files, package it as a widget kit instead: kit directories are copied recursively into `cabbage/widgets/kits/<kit-folder>/`.
+
+A custom widget cannot replace a built-in widget type (`button`, `rotarySlider`, etc.). To restyle or replace a built-in, use a widget kit. Kit export rules are described in [Widget Kits § Exporting](/docs/custom-ui/widget-kits/#exporting).
+
 ## Sending Data to the Backend
 
 To send data from your widget to the Cabbage backend, use `Cabbage.sendControlData()`:
