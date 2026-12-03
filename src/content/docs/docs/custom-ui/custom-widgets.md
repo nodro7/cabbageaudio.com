@@ -37,14 +37,14 @@ At a minimum, the props object must include:
 The framework assigns these directly on the widget instance; do not add them to `props`:
 
 - **`this.vscode`**: The VS Code API instance when running from VS Code. It is `null`/`undefined` in plugin mode.
-- **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before the first `updateCanvas()` call and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
+- **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before the first `render()` call and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
 
 ### Event Listener Methods
 
 - **`addEventListeners(widgetDiv)`**: Add all of the widget's event handlers here. Called once in performance mode.
 - **`addVsCodeEventListeners(widgetDiv, vs)`**: Optional. When running from VS Code, the framework calls this instead of `addEventListeners()` if it exists. `this.vscode` and `this.widgetDiv` are already assigned, and wrapper pointer-events have already been applied; most widgets just call `this.addEventListeners(widgetDiv)` from here.
 
-Event listeners are **only attached in performance mode**. Edit mode rebuilds widgets without calling `addEventListeners()`/`addVsCodeEventListeners()`, so do not attach listeners from `updateCanvas()` or `getInnerHTML()`.
+Event listeners are **only attached in performance mode**. Edit mode rebuilds widgets without calling `addEventListeners()`/`addVsCodeEventListeners()`, so do not attach listeners from `render()` or `getInnerHTML()`.
 
 The framework owns wrapper pointer-events: it sets them to `none` when the widget is hidden or inactive, and `auto` otherwise. Widgets should not need to assign `widgetDiv.style.pointerEvents` themselves.
 
@@ -52,31 +52,32 @@ The framework owns wrapper pointer-events: it sets them to `none` when the widge
 
 Returns the inner HTML used to render the UI element. The element's size is determined by its `bounds` object. You can return an SVG element or a `div`, depending on your design. The `WidgetManager` calls this once during insertion.
 
-`getInnerHTML()` is **optional when `updateCanvas()` is implemented**. This is the pattern for widgets that render their own DOM (Preact, React, Web Components, canvas, etc.). The framework leaves the wrapper empty and lets `updateCanvas()` create the content. For widgets that define `getInnerHTML()`, updates do not call it again; in-place renderers use `updateCanvas()`, and plain HTML widgets are re-rendered by the framework.
+`getInnerHTML()` is **optional when `render()` is implemented**. This is the pattern for widgets that render their own DOM (Preact, React, Web Components, canvas, etc.). The framework leaves the wrapper empty and lets `render()` create the content. For widgets that define `getInnerHTML()`, updates do not call it again; in-place renderers use `render()`, and plain HTML widgets are re-rendered by the framework.
 
-### `createCanvas()` and `updateCanvas()` *(in-place renderers)*
+### `mount()` and `render()` *(in-place renderers)*
 
-Implementing `updateCanvas()` marks the widget as an **in-place renderer**. The framework calls it after insertion (including in edit mode) and whenever values or properties change, instead of replacing the widget's `innerHTML`. Despite the name, this hook is not only for `<canvas>`: it is the correct place to re-render any DOM the widget owns.
+`mount()` is an optional one-time setup hook. Use it when the widget needs to create something before its first render, such as a `<canvas>` and its 2D context. It runs once, after props are merged and after the wrapper is in the document, so `this.widgetDiv` and the final `bounds` are available.
 
-`createCanvas()` is optional and is only for one-time drawing-surface setup, such as creating a `<canvas>` and its 2D context. It is called once, before the widget's props are merged, so size drawing surfaces from `this.props.bounds` inside `updateCanvas()` rather than relying on merged bounds here.
+Implementing `render()` marks the widget as an **in-place renderer**. The framework calls it after insertion (including in edit mode) and whenever values or properties change, instead of replacing the widget's `innerHTML`. It is the correct place to re-render any DOM the widget owns — canvas, Preact/React, Web Components, or plain DOM.
 
-Because `updateCanvas()` can run in edit mode, it must not attach event listeners. Use `addEventListeners()` for that.
+Because `render()` can run in edit mode, it must not attach event listeners. Use `addEventListeners()` for that.
 
 ### Lifecycle sequence
 
 When a widget is inserted, the framework runs these steps in order:
 
 1. The wrapper `div` is created and its `id` is assigned.
-2. `new Widget()` is called, followed by `createCanvas()` if it exists.
+2. `new Widget()` is called.
 3. `this.widgetDiv` and, when available, `this.vscode` are assigned.
 4. The widget's props are merged with the props from the CSD file.
 5. `getInnerHTML()` is called if it exists; the result is placed inside the wrapper.
 6. The wrapper is appended to the form.
-7. `updateCanvas()` is called if it exists. This also runs in edit mode.
-8. `addVsCodeEventListeners()` or `addEventListeners()` is called in performance mode only.
-9. The wrapper's size, position and z-index are applied.
+7. `mount()` is called if it exists. This runs once.
+8. `render()` is called if it exists. This also runs in edit mode.
+9. `addVsCodeEventListeners()` or `addEventListeners()` is called in performance mode only.
+10. The wrapper's size, position and z-index are applied.
 
-This means `this.widgetDiv` is available in `updateCanvas()`, but not in `createCanvas()` (which runs before step 3).
+This means `this.widgetDiv` is available in both `mount()` and `render()`.
 
 ### Reading the current mode
 
@@ -108,7 +109,7 @@ this.props = CabbageUtils.createReactiveProps(this, this.props, {
 
 The `opts` parameter is optional — you can call `CabbageUtils.createReactiveProps(this, this.props)` without options for basic reactive behaviour.
 
-> **Performance Note**: Don't use `onPropertyChange` to listen for `value` updates from Csound resulting from calls to `cabbageSetValue`. The `WidgetManager` automatically calls `updateCanvas()` for in-place widgets when channel values change, bypassing the reactive props system for efficiency. Value updates are sent as lightweight messages without full widget JSON, allowing high-frequency updates (e.g., for k-rate parameter changes) without overhead. Use reactive props for UI-driven property changes (like `visible`, `bounds`, or custom properties), not for high-frequency value streams.
+> **Performance Note**: Don't use `onPropertyChange` to listen for `value` updates from Csound resulting from calls to `cabbageSetValue`. The `WidgetManager` automatically calls `render()` for in-place widgets when channel values change, bypassing the reactive props system for efficiency. Value updates are sent as lightweight messages without full widget JSON, allowing high-frequency updates (e.g., for k-rate parameter changes) without overhead. Use reactive props for UI-driven property changes (like `visible`, `bounds`, or custom properties), not for high-frequency value streams.
 
 ## Exporting plugins with custom widgets
 
@@ -189,7 +190,7 @@ const divId = CabbageUtils.getWidgetDivId(this.props);
 ```
 
 ### `CabbageUtils.getWidgetDiv(channelOrProps)`
-Returns the actual DOM element for the widget div. Accepts either a props object or a string div ID. Returns `null` if not found. Inside a widget, prefer `this.widgetDiv`, which the framework assigns before the first `updateCanvas()` call.
+Returns the actual DOM element for the widget div. Accepts either a props object or a string div ID. Returns `null` if not found. Inside a widget, prefer `this.widgetDiv`, which the framework assigns before the first `render()` call.
 
 ```js
 const widgetDiv = this.widgetDiv || CabbageUtils.getWidgetDiv(this.props);
