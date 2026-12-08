@@ -23,21 +23,26 @@ For a widget to be recognized by the Cabbage VS Code extension — particularly 
 
 A JSON object containing properties accessible through the UI element inspectors in VS Code. Any property defined here can also be queried and modified using the Cabbage get and set opcodes in Csound. Properties can be objects, strings, or numbers. Boolean can be used only for set Cabbage properties such as `visible`, `active`, `automatable`, etc. Use 0/1 if you need to send boolean values to the backend.
 
-The constructor must declare the widget's props, including the common ones used by the backend:
+The widget constructor should declare only widget-specific props, such as:
 
-- `type`
 - `bounds`
 - `channels`
-- `automatable`
-- `zIndex`
-- `visible`
-- `active`
-- `persistence`
-- `style`, `label` and any custom properties your widget needs
+- `style`
+- `label`
+- any custom properties your widget needs
 
-The backend extracts widget descriptors directly from the `this.props` literal in the JavaScript source, so the common props must appear there even though the framework also fills/validates them at runtime.
+The framework and backend fill in the common props automatically:
 
-The framework still installs the reactive props proxy and forces `props.type` from the registered widget type before merging CSD/backend props.
+- `type` — supplied from the widget type used to create the instance
+- `zIndex: 0`
+- `visible: true`
+- `active: true`
+- `automatable: false`
+- `persistence: { preset: true, session: true }`
+
+You can override any of those defaults in the constructor if your widget needs different behaviour.
+
+The JS framework installs the reactive props proxy and forces `props.type` from the registered widget type before merging CSD/backend props. The C++ descriptor loader also injects these defaults when it reads a widget source file.
 
 ### Framework-assigned values
 
@@ -120,7 +125,7 @@ When a widget is inserted, the framework runs these steps in order:
 
 1. The wrapper `div` is created and its `id` is assigned.
 2. `new Widget()` is called.
-3. The framework installs the reactive props proxy and forces `type`.
+3. The framework fills common props, forces `type`, and installs the reactive proxy.
 4. `this.widgetDiv` and, when available, `this.vscode` are assigned.
 5. The widget's props are merged with the props from the CSD file.
 6. The wrapper is appended to the form.
