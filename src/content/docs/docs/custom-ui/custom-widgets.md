@@ -23,21 +23,31 @@ For a widget to be recognized by the Cabbage VS Code extension — particularly 
 
 A JSON object containing properties accessible through the UI element inspectors in VS Code. Any property defined here can also be queried and modified using the Cabbage get and set opcodes in Csound. Properties can be objects, strings, or numbers. Boolean can be used only for set Cabbage properties such as `visible`, `active`, `automatable`, etc. Use 0/1 if you need to send boolean values to the backend.
 
-At a minimum, the props object must include:
-- An `id` property
-- A `channels` array
-- An `automatable` property (boolean)
-- A `bounds` object to define dimensions and placement
-- A `zIndex` property (integer)
-- A `visible` property (boolean)
-- An `active` property (boolean)
+The widget constructor should declare only widget-specific props, such as:
+
+- `bounds`
+- `channels`
+- `style`
+- `label`
+- any custom properties your widget needs
+
+The framework fills in the common props automatically:
+
+- `type` — supplied from the widget type used to create the instance
+- `zIndex: 0`
+- `visible: true`
+- `active: true`
+- `automatable: false`
+- `persistence: { preset: true, session: true }`
+
+You can override any of those defaults in the constructor if your widget needs different behaviour.
 
 ### Framework-assigned values
 
 The framework assigns these directly on the widget instance; do not add them to `props`:
 
 - **`this.vscode`**: The VS Code API instance when running from VS Code. It is `null`/`undefined` in plugin mode.
-- **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before the first `render()` call and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
+- **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before `mount()` and `render()`, and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
 
 ### `mount(widgetDiv, mode)`
 
@@ -49,7 +59,7 @@ Use `mount()` to:
 - register event listeners, choosing which ones apply to the current mode,
 - set up observers, timers or other resources that need the live DOM.
 
-`this.widgetDiv` and `this.vscode` are already assigned. Register performance-only listeners when `mode === 'performance'`; the framework handles dragging and selection in edit mode. Do not attach listeners from `render()` or `getInnerHTML()`.
+`this.widgetDiv` and `this.vscode` are already assigned. Register performance-only listeners when `mode === 'performance'`; the framework handles dragging and selection in edit mode. Do not attach listeners from `render()`.
 
 The framework owns wrapper pointer-events: it sets them to `none` when the widget is hidden or inactive, and `auto` otherwise. Widgets should not need to assign `widgetDiv.style.pointerEvents` themselves.
 
@@ -64,17 +74,48 @@ Optional. Called once when the widget is discarded — when it is deleted, or wh
 
 Listeners attached to the widget's own wrapper or subtree do not need explicit cleanup; removing the wrapper is enough. Because each instance is mounted only once, `unmount()` is not required to undo a repeatable `mount()`.
 
-### `getInnerHTML()`
+### `render(changedProps)`
 
-Returns the inner HTML used to render the UI element. The element's size is determined by its `bounds` object. You can return an SVG element or a `div`, depending on your design. The `WidgetManager` calls this once during insertion.
+`render()` owns the widget's inner DOM. The framework calls it after insertion (including in edit mode) and whenever values or properties change. It never replaces the widget's content itself.
 
-`getInnerHTML()` is **optional when `render()` is implemented**. This is the pattern for widgets that render their own DOM (Preact, React, Web Components, canvas, etc.). The framework leaves the wrapper empty and lets `render()` create the content. For widgets that define `getInnerHTML()`, updates do not call it again; in-place renderers use `render()`, and plain HTML widgets are re-rendered by the framework.
+`changedProps` is optional:
 
-### `render()` *(in-place renderers)*
+- `undefined` — full render, including the initial call;
+- `['value']` — channel value changed;
+- `['bounds', 'style']` — those top-level props changed.
 
-Implementing `render()` marks the widget as an **in-place renderer**. The framework calls it after insertion (including in edit mode) and whenever values or properties change, instead of replacing the widget's `innerHTML`. It is the correct place to re-render any DOM the widget owns — canvas, Preact/React, Web Components, or plain DOM.
+A nested change reports its top-level key: a change to `style.on.backgroundColor` arrives as `['style']`. Changes under `channels` report both `'channels'` and `'value'`.
 
-`render()` should not attach event listeners; do that in `mount()`. It also must not return markup — `render()` owns its DOM and its return value is ignored.
+Widgets can ignore `changedProps` and always render fully. It is an optimisation for widgets that want to avoid expensive work:
+
+```js
+render(changedProps) {
+    if (!changedProps || changedProps.includes('label')) {
+        this._label.textContent = this.props.label.text;
+    }
+
+    if (!changedProps || changedProps.includes('value')) {
+        const value = CabbageUtils.getChannelRange(this.props, 0).value;
+        this._readout.textContent = String(value);
+    }
+}
+```
+
+`this.props` always contains the current values. `changedProps` tells you which parts changed; it does not carry old or new values.
+
+Simple HTML/SVG widgets can keep a private `toHTML()` method for string building:
+
+```js
+toHTML() {
+    return `<div class="my-widget"></div>`;
+}
+
+render() {
+    this.widgetDiv.innerHTML = this.toHTML();
+}
+```
+
+`render()` should not attach event listeners; do that in `mount()`. It also must not return markup — its return value is ignored.
 
 ### Lifecycle sequence
 
@@ -82,12 +123,12 @@ When a widget is inserted, the framework runs these steps in order:
 
 1. The wrapper `div` is created and its `id` is assigned.
 2. `new Widget()` is called.
-3. `this.widgetDiv` and, when available, `this.vscode` are assigned.
-4. The widget's props are merged with the props from the CSD file.
-5. `getInnerHTML()` is called if it exists; the result is placed inside the wrapper.
+3. The framework fills common props, forces `type`, and installs the reactive proxy.
+4. `this.widgetDiv` and, when available, `this.vscode` are assigned.
+5. The widget's props are merged with the props from the CSD file.
 6. The wrapper is appended to the form.
 7. `mount(widgetDiv, mode)` is called if it exists. This runs once.
-8. `render()` is called if it exists. This also runs in edit mode.
+8. `render()` is called. This also runs in edit mode.
 9. The wrapper's size, position and z-index are applied.
 10. When the widget is discarded, `unmount()` is called if it exists.
 
@@ -103,27 +144,25 @@ CabbageUtils.isEditMode();         // true in edit mode
 CabbageUtils.isPerformanceMode();  // true outside edit mode
 ```
 
-### Reactive Properties *(optional)*
+### Property changes
 
-If you need to listen for changes to widget properties, wrap `this.props` with `CabbageUtils.createReactiveProps()`. This creates a Proxy that automatically handles common widget behaviours (like toggling pointer-events when `visible` or `active` change) and can notify you of property changes. Call it in your constructor:
+All property changes go through `render(changedProps)`. There is no separate `onPropertyChange()` hook to wire up, and widgets no longer call `createReactiveProps()` themselves.
+
+The framework installs the reactive proxy internally for pointer-events and visibility handling. Heavy work should be guarded by `changedProps`:
 
 ```js
-this.props = CabbageUtils.createReactiveProps(this, this.props, {
-    onPropertyChange: (change) => {
-        // change.key      - the property name
-        // change.value    - new value
-        // change.oldValue - previous value
-        // change.path     - dot-separated path to the property
-    },
-    watchKeys: null,   // null = watch all, or array of strings/RegExp
-    mode: 'change',    // 'change' = only notify when value differs, 'set' = notify on every set
-    lazyPath: true     // compute path only when notifying (more efficient)
-});
+render(changedProps) {
+    if (!changedProps || changedProps.includes('filmStrip')) {
+        this.loadFilmStripImage();
+    }
+
+    if (!changedProps || changedProps.includes('value')) {
+        this.updateReadout();
+    }
+}
 ```
 
-The `opts` parameter is optional — you can call `CabbageUtils.createReactiveProps(this, this.props)` without options for basic reactive behaviour.
-
-> **Performance Note**: Don't use `onPropertyChange` to listen for `value` updates from Csound resulting from calls to `cabbageSetValue`. The `WidgetManager` automatically calls `render()` for in-place widgets when channel values change, bypassing the reactive props system for efficiency. Value updates are sent as lightweight messages without full widget JSON, allowing high-frequency updates (e.g., for k-rate parameter changes) without overhead. Use reactive props for UI-driven property changes (like `visible`, `bounds`, or custom properties), not for high-frequency value streams.
+Value updates from `cabbageSetValue` use the lightweight `['value']` path, so they do not carry full widget JSON. Other property changes report the changed top-level prop names.
 
 ## Exporting plugins with custom widgets
 
