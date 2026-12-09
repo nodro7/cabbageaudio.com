@@ -5,13 +5,9 @@ description: "Creating custom widget classes for use with the Cabbage editor"
 
 Creating custom widget classes allows you to develop new controls while retaining the full editing tools provided by the Cabbage VS Code extension — including the property panel and drag-to-position editing. New widgets can be created using the command palette by selecting **Create New Custom Widget**.
 
-If a custom widget folder does not already exist, the extension will prompt for its creation and automatically copy the required files into it. These files are placed inside a `cabbage` directory, which must not be moved.
+If a custom widget folder does not already exist, the extension will prompt for its creation and automatically copy the required files into it.
 
-Custom widget classes must be placed in the `widgets` subdirectory within `cabbage`, i.e. `CustomWidgetFolder/cabbage/widgets`. This ensures that the extension can locate and load them via the property panel. The file name also serves as the class name.
-
-:::note
-The custom widget folder must contain a top-level `cabbage` directory (i.e. the directory that contains the `widgets` subfolder). Maintaining this structure ensures that all paths are correctly resolved by Cabbage.
-:::
+Point the `cabbage.customWidgetDirectories` setting at a folder containing your widget `.js` files. The extension also accepts a root containing `cabbage/widgets` or `widgets`, the `cabbage` folder itself, or the `widgets` folder itself. The scaffold command uses `CustomWidgetFolder/cabbage/widgets` by default, but that exact layout is not required.
 
 By convention, Cabbage classes use *UpperCamelCase*, while widget types use lowerCamelCase. The backend handles all value normalization required by the host DAW, allowing frontends to send and receive values in their full ranges (e.g., 20–20000 Hz for filter frequency, rather than normalized 0.0–1.0 values).
 
@@ -19,37 +15,54 @@ By convention, Cabbage classes use *UpperCamelCase*, while widget types use lowe
 
 For a widget to be recognized by the Cabbage VS Code extension — particularly by the property panel — it must implement the following:
 
-### `this.props`
+### `static initialProps`
 
-A JSON object containing properties accessible through the UI element inspectors in VS Code. Any property defined here can also be queried and modified using the Cabbage get and set opcodes in Csound. Properties can be objects, strings, or numbers. Boolean can be used only for set Cabbage properties such as `visible`, `active`, `automatable`, etc. Use 0/1 if you need to send boolean values to the backend.
+Widgets declare their starting properties in a static class field:
 
-The widget constructor should declare only widget-specific props, such as:
+```js
+import { CabbageWidget } from "cabbage";
 
-- `bounds`
-- `channels`
-- `style`
-- `label`
-- any custom properties your widget needs
+export class Toggle extends CabbageWidget {
+    static initialProps = {
+        "bounds": { "top": 0, "left": 0, "width": 80, "height": 30 },
+        "channels": [{
+            "id": "toggle",
+            "event": "valueChanged",
+            "range": { "min": 0, "max": 1, "increment": 1, "defaultValue": 0, "value": 0 }
+        }],
+        "label": { "text": { "off": "Off", "on": "On" } }
+    };
+}
+```
+
+The object becomes `this.props`, which is the live state object available to the widget. It can be queried and modified using the Cabbage get and set opcodes in Csound. Properties can be objects, strings, or numbers.
+
+`initialProps` must be a **JSON-compatible object literal** because the C++ backend reads it directly from the JavaScript source:
+
+- use quoted keys and double-quoted strings;
+- do not use unquoted keys, single quotes, trailing commas, shorthand properties, spreads, variables or function calls;
+- comments are allowed.
 
 The framework and backend fill in the common props automatically:
 
-- `type` — supplied from the widget type used to create the instance
+- `type` — supplied from the registered widget type
 - `zIndex: 0`
 - `visible: true`
 - `active: true`
 - `automatable: false`
 - `persistence: { preset: true, session: true }`
 
-You can override any of those defaults in the constructor if your widget needs different behaviour.
+Override any of those in `initialProps` if the widget needs different behaviour. The JS framework installs the reactive proxy and forces `props.type` before merging CSD/backend props. The C++ descriptor loader injects the same defaults when it reads the widget source.
 
-The JS framework installs the reactive props proxy and forces `props.type` from the registered widget type before merging CSD/backend props. The C++ descriptor loader also injects these defaults when it reads a widget source file.
+`CabbageWidget` is optional, but it provides the base-class constructor, `value()` and `sendValue()` helpers. A plain class that defines `static initialProps` also works.
 
 ### Framework-assigned values
 
 The framework assigns these directly on the widget instance; do not add them to `props`:
 
-- **`this.vscode`**: The VS Code API instance when running from VS Code. It is `null`/`undefined` in plugin mode.
 - **`this.widgetDiv`**: The widget's wrapper `div`. It is assigned before `mount()` and `render()`, and is available in both edit and performance modes, so prefer it over `CabbageUtils.getWidgetDiv(this.props)`.
+
+Widgets normally do not need `this.vscode`. The Cabbage APIs use the shared VS Code handle automatically. If you genuinely need the handle, use `CabbageUtils.getVsCode()` or `CabbageUtils.isVsCode()`.
 
 ### `mount(widgetDiv, mode)`
 
@@ -61,7 +74,7 @@ Use `mount()` to:
 - register event listeners, choosing which ones apply to the current mode,
 - set up observers, timers or other resources that need the live DOM.
 
-`this.widgetDiv` and `this.vscode` are already assigned. Register performance-only listeners when `mode === 'performance'`; the framework handles dragging and selection in edit mode. Do not attach listeners from `render()`.
+`this.widgetDiv` is already assigned. Register performance-only listeners when `mode === 'performance'`; the framework handles dragging and selection in edit mode. Do not attach listeners from `render()`.
 
 The framework owns wrapper pointer-events: it sets them to `none` when the widget is hidden or inactive, and `auto` otherwise. Widgets should not need to assign `widgetDiv.style.pointerEvents` themselves.
 
@@ -74,59 +87,61 @@ Optional. Called once when the widget is discarded — when it is deleted, or wh
 - observers,
 - animation frames.
 
-Listeners attached to the widget's own wrapper or subtree do not need explicit cleanup; removing the wrapper is enough. Because each instance is mounted only once, `unmount()` is not required to undo a repeatable `mount()`.
+Listeners attached to the widget's own wrapper or subtree do not need explicit cleanup — the framework removes the wrapper when the widget is discarded. Because each instance is mounted only once, `unmount()` is not required to undo a repeatable `mount()`.
 
-### `render(changedProps)`
+### `render(changes)`
 
 `render()` owns the widget's inner DOM. The framework calls it after insertion (including in edit mode) and whenever values or properties change. It never replaces the widget's content itself.
 
-`changedProps` is optional:
-
-- `undefined` — full render, including the initial call;
-- `['value']` — channel value changed;
-- `['bounds', 'style']` — those top-level props changed.
-
-A nested change reports its top-level key: a change to `style.on.backgroundColor` arrives as `['style']`. Changes under `channels` report both `'channels'` and `'value'`.
-
-Widgets can ignore `changedProps` and always render fully. It is an optimisation for widgets that want to avoid expensive work:
+`changes` is optional:
 
 ```js
-render(changedProps) {
-    if (!changedProps || changedProps.includes('label')) {
+undefined                         // full render, including the initial call
+{ props: ['bounds', 'style'] }    // those top-level props changed
+{ values: ['rangeX'] }            // channel value changed
+{ values: [0, 1] }                // indices also work
+{ filmStripLoaded: true }         // widget-specific changes
+```
+
+`props` contains changed top-level prop names. A nested change reports its parent: `style.on.backgroundColor` arrives as `'style'`. `values` identifies the channels whose values changed, preferably by their declared channel name, with indices as a fallback.
+
+Widgets may add their own keys under `changes` when they trigger a render themselves, or ignore the argument and render fully. It is an optimisation, not a requirement:
+
+```js
+render(changes) {
+    if (!changes || changes.props?.includes('label')) {
         this._label.textContent = this.props.label.text;
     }
 
-    if (!changedProps || changedProps.includes('value')) {
-        const value = CabbageUtils.getChannelRange(this.props, 0).value;
-        this._readout.textContent = String(value);
+    if (!changes || changes.values?.includes('rangeX')) {
+        this._readout.textContent = String(this.value('rangeX'));
     }
 }
 ```
 
-`this.props` always contains the current values. `changedProps` tells you which parts changed; it does not carry old or new values.
+`this.props` always contains the current values. `changes` does not carry old or new values.
 
-Simple HTML/SVG widgets can keep a private `toHTML()` method for string building:
+`render()` must not attach event listeners; do that in `mount()`. Its return value is ignored.
+
+### Channel helpers
+
+Widgets extending `CabbageWidget` can use the declared channel names from `initialProps`:
 
 ```js
-toHTML() {
-    return `<div class="my-widget"></div>`;
-}
-
-render() {
-    this.widgetDiv.innerHTML = this.toHTML();
-}
+const value = this.value('rangeX');
+this.sendValue('rangeX', value + 0.1, 'value');
 ```
 
-`render()` should not attach event listeners; do that in `mount()`. It also must not return markup — its return value is ignored.
+`sendValue()` updates the channel and sends it through `Cabbage.sendControlData()`, which uses the shared VS Code handle automatically. Indices work too (`this.value(0)`) when the channel has no meaningful name.
 
 ### Lifecycle sequence
 
 When a widget is inserted, the framework runs these steps in order:
 
 1. The wrapper `div` is created and its `id` is assigned.
-2. `new Widget()` is called.
+2. `new Widget()` is called; `CabbageWidget` copies `static initialProps` into `this.props`.
 3. The framework fills common props, forces `type`, and installs the reactive proxy.
-4. `this.widgetDiv` and, when available, `this.vscode` are assigned.
+4. `this.widgetDiv` is assigned.
 5. The widget's props are merged with the props from the CSD file.
 6. The wrapper is appended to the form.
 7. `mount(widgetDiv, mode)` is called if it exists. This runs once.
@@ -148,23 +163,21 @@ CabbageUtils.isPerformanceMode();  // true outside edit mode
 
 ### Property changes
 
-All property changes go through `render(changedProps)`. There is no separate `onPropertyChange()` hook to wire up, and widgets no longer call `createReactiveProps()` themselves.
-
-The framework installs the reactive proxy internally for pointer-events and visibility handling. Heavy work should be guarded by `changedProps`:
+All property changes go through `render(changes)`. Heavy work should be guarded by the relevant key:
 
 ```js
-render(changedProps) {
-    if (!changedProps || changedProps.includes('filmStrip')) {
+render(changes) {
+    if (!changes || changes.props?.includes('filmStrip')) {
         this.loadFilmStripImage();
     }
 
-    if (!changedProps || changedProps.includes('value')) {
+    if (!changes || changes.values?.includes('rangeX')) {
         this.updateReadout();
     }
 }
 ```
 
-Value updates from `cabbageSetValue` use the lightweight `['value']` path, so they do not carry full widget JSON. Other property changes report the changed top-level prop names.
+Value updates from `cabbageSetValue` use the lightweight `values` path, so they do not carry full widget JSON. Other property changes report changed top-level prop names in `changes.props`.
 
 ## Exporting plugins with custom widgets
 
@@ -197,7 +210,7 @@ import { Cabbage } from "cabbage";
 import { CabbageUtils } from "cabbage/utils.js";
 ```
 
-These resolve in both the editor and the exported plugin. Do not rely on `this.vscode` in plugin code — it is not available outside the editor. Pass `this.vscode` to APIs that accept it, where they safely ignore it in plugin mode.
+These resolve in both the editor and the exported plugin. Do not rely on `this.vscode` in plugin code — the Cabbage APIs use the shared VS Code handle automatically when one exists and fall back to plugin mode otherwise.
 
 ### Keep widgets self-contained
 
@@ -210,20 +223,19 @@ A custom widget cannot replace a built-in widget type (`button`, `rotarySlider`,
 To send data from your widget to the Cabbage backend, use `Cabbage.sendControlData()`:
 
 ```js
-Cabbage.sendControlData({ channel: "myChannel", value: 42, gesture: "complete" }, this.vscode);
+Cabbage.sendControlData({ channel: "myChannel", value: 42, gesture: "complete" });
 ```
 
 **Parameters:**
 - `channel`: The channel name (string)
 - `value`: The value in its natural range (e.g., 20–20000 Hz for filter frequency)
 - `gesture`: Optional — `"begin"`, `"value"`, `"end"`, or `"complete"` (default)
-- `vscode`: The VS Code API instance (`this.vscode` in your widget; safely ignored as a plugin)
 
 The backend automatically determines whether the channel is automatable and routes accordingly. For non-automatable data you can also call `sendChannelData()` directly:
 
 ```js
-Cabbage.sendChannelData("myStringChannel", "hello", this.vscode);
-Cabbage.sendChannelData("myNumberChannel", 3.14, this.vscode);
+Cabbage.sendChannelData("myStringChannel", "hello");
+Cabbage.sendChannelData("myNumberChannel", 3.14);
 ```
 
 ## Channel Communication
