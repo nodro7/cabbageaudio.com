@@ -49,7 +49,7 @@ Then update `cabbage.project.json` to point at the dev server while developing, 
 ```
 
 :::note
-Don't add `"generatedBy": "cabbage-export"` to a custom UI project's `cabbage.project.json`. Export commands write that marker into folders they generate for the built-in Cabbage runtime so VS Code ignores the generated runtime page; if present in your project file, the editor will also ignore your custom interface.
+If your `cabbage.project.json` contains `"generatedBy": "cabbage-export"`, remove that line. Project files created by older versions of the extension may include it automatically; it marks a resource folder generated for the built-in Cabbage runtime and makes VS Code ignore your custom interface.
 :::
 
 ## VS Code Development Workflow
