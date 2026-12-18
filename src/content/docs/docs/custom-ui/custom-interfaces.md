@@ -13,13 +13,20 @@ A `<Cabbage>{...}</Cabbage>` section is still required in your `.csd` file to de
 
 ## Getting Started
 
-The quickest way to start a custom interface project is the **Create Vanilla VST3 Effect/Synth Project (Custom UI)** command in the Command Palette. This scaffolds a working plugin binary and creates a ready-to-use resource folder alongside it containing:
+The quickest way to start a custom interface project is the **Create Vanilla VST3 Effect/Synth Project (Custom UI)** command in the Command Palette. This creates the plugin bundle at the location you choose and scaffolds a ready-to-use resource/project folder in the standard Cabbage resources location:
 
+- macOS: `~/Library/CabbageAudio/<PluginName>/`
+- Windows: `C:\ProgramData\CabbageAudio\<PluginName>\`
+- Linux: `~/.config/CabbageAudio/<PluginName>/`
+
+The resource folder contains:
+
+- `<PluginName>.csd` — the CSD with the parameter declarations and Csound instrument
 - A `cabbage/` folder with `cabbage.js` and supporting files
-- A starter `index.html` wired up to the Cabbage JS API (can be removed if you use a build tool to generate your own index.html)
+- A starter `index.html` wired up to the Cabbage JS API
 - A `cabbage.project.json` configured for local file mode
 
-From inside that resource folder you can initialise your framework project of choice:
+The starter `index.html` is meant to be edited or replaced: change the markup and styles directly, or swap it out for a framework project (Svelte, React, Vue, etc.). From inside the resource folder you can initialise your framework project of choice:
 
 ```bash
 # Svelte / Vite
@@ -40,6 +47,10 @@ Then update `cabbage.project.json` to point at the dev server while developing, 
 // Production — point at the built output:
 // { "entry": "MyPlugin/dist/index.html" }
 ```
+
+:::note
+Don't add `"generatedBy": "cabbage-export"` to a custom UI project's `cabbage.project.json`. Export commands write that marker into folders they generate for the built-in Cabbage runtime so VS Code ignores the generated runtime page; if present in your project file, the editor will also ignore your custom interface.
+:::
 
 ## VS Code Development Workflow
 
