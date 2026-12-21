@@ -46,10 +46,15 @@ Then update `cabbage.project.json` to point at the dev server while developing, 
 
 // Production — point at the built output:
 // { "entry": "MyPlugin/dist/index.html" }
+
+// Or keep the dev server in entry and give release builds their own entry:
+// "releaseEntry": "MyPlugin/dist/index.html"
 ```
 
 :::note
 If your `cabbage.project.json` contains `"generatedBy": "cabbage-export"`, remove that line. Project files created by older versions of the extension may include it automatically; it marks a resource folder generated for the built-in Cabbage runtime and makes VS Code ignore your custom interface.
+
+When releasing a Pro plugin with `cabbagepro-cli bundle`, the CLI reads `cabbage.project.json` next to the CSD. It prefers `releaseEntry` when present (falling back to `entry`), requires it to point to a built `index.html`, and copies that built UI directory into the plugin resources. Dev-server URLs cannot be bundled; build the UI first. Framework builds should use relative asset paths (for Vite, set `base: './'`). Pass `--resource-dir <folder>` to stage resources in an exact folder for an installer.
 :::
 
 ## VS Code Development Workflow
