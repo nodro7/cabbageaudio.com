@@ -13,15 +13,24 @@ Because the frontend operates at a much lower frame rate than the audio thread, 
 ```csound
 cabbageSetValue:k(SChannel, kValue [, kTrigger]) 
 cabbageSetValue:i(SChannel, iValue) 
+cabbageSetValue:i(SChannel, SValue)
+cabbageSetValue:k(kTrigger, SChannel, SValue)
 ```
 
 ### Initialization
 * *SChannel* – the name of the channel to query
 * *iValue* - the value to set the widget to
+* *SValue* - a string value for a string channel (for example `textEditor`, `comboBox` with `"type": "string"`, or `fileButton`)
 
 ### Performance
 * *kValue* - the value to set the widget to
-* *kTrigger* - a signal used to trigger a value update 
+* *kTrigger* - a signal used to trigger a value update
+* *SValue* - a string value to set the widget to; the string overload updates the widget's `stringValue`, the matching Csound string channel, and session persistence. The k-rate form requires a trigger as the first argument.
+
+```csound
+cabbageSetValue "editor", "Text from Csound"
+cabbageSetValue(kTrig, "editor", SNewText)
+```
 
 
 ## Example

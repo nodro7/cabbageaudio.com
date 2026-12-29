@@ -1,10 +1,11 @@
 ---
 title: "TextEditor"
-description: "Properties for textEditor, a simple in-interface text area."
+description: "Properties for textEditor, a multi-line text area backed by a string channel."
 ---
 
 import Active from "../../../../components/properties/active.astro";
 import Bounds from "../../../../components/properties/bounds.astro";
+import Channel from "../../../../components/properties/channel.astro";
 import Id from "../../../../components/properties/id.astro";
 import Label from "../../../../components/properties/label.astro";
 import Persistence from "../../../../components/properties/persistence.astro";
@@ -12,25 +13,37 @@ import Visible from "../../../../components/properties/visible.astro";
 import ZIndex from "../../../../components/properties/zindex.astro";
 import StyleTextEditor from "../../../../components/properties/textEditor.style.astro";
 
-`textEditor` creates a multi-line text area inside the instrument. The initial text is set with the `label.text` property.
+`textEditor` creates a multi-line text area inside the instrument. Its initial text comes from `label.text`, and once edited or restored from state its value is carried on a string channel (`"type": "string"`).
 
-:::note
-The `textEditor` is a display and editing surface only. Its edited contents are not currently sent to Csound and it does not load a file automatically. Use `cabbageSet` on the label if you need to replace the text from Csound.
-:::
+The editor content is included in DAW session saves when `persistence.session` is enabled, so restored text survives closing and reopening a project.
 
 ## Properties
 
 ### Active
 <Active />
 
+### Automatable
+String channels are not exposed to DAW automation.
+
 ### Bounds
 <Bounds />
+
+### Channel
+<Channel />
+
+The channel should use `"type": "string"`. Editing the textarea sends its contents to Csound on this channel. Read it with `cabbageGetValue`, and update it from Csound with the string form of [`cabbageSetValue`](/docs/opcodes/cabbagesetvalue/).
+
+```json
+"channels": [{ "id": "editor", "type": "string" }]
+```
 
 ### Id
 <Id />
 
 ### Label
 <Label />
+
+`label.text` supplies the initial text when no string value has been set or restored yet. Updating `label.text` with [`cabbageSet`](/docs/opcodes/cabbageset/) also syncs the string channel for compatibility.
 
 ### Persistence
 <Persistence />
@@ -44,12 +57,38 @@ The `textEditor` is a display and editing surface only. Its edited contents are 
 ### Style
 <StyleTextEditor />
 
+## Csound Usage
+
+Read edits from the editor with the string form of [`cabbageGetValue`](/docs/opcodes/cabbagegetvalue/):
+
+```csound
+instr ReadEditor
+    edited:CabbageStrTrig = cabbageGetValue("editor")
+    if edited.trig == 1 then
+        printf("editor text: %s\n", 1, edited.val)
+    endif
+endin
+```
+
+Replace the editor text from Csound with the string overload of [`cabbageSetValue`](/docs/opcodes/cabbagesetvalue/):
+
+```csound
+cabbageSetValue "editor", "Text loaded from Csound"
+```
+
+At k-rate, pass a trigger as the first argument (`SChannel` and `SValue` are strings):
+
+```csound
+cabbageSetValue(kTrig, "editor", SText)
+```
+
 ## Example
 
 ```json
 {
     "type": "textEditor",
     "bounds": { "left": 10, "top": 10, "width": 400, "height": 240 },
+    "channels": [{ "id": "editor", "type": "string" }],
     "label": { "text": "Initial text shown in the editor" }
 }
 ```
