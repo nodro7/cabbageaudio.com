@@ -22,8 +22,13 @@ Use the existing JSON opcodes to read fields without parsing the document manual
 state:S = cabbageReadStateData
 name:S = cabbageJsonGet(state, "preset.name")
 gain:k = cabbageJsonGet(state, "preset.gain")
+
+; Check the path exists before reading it (cabbageJsonLen returns 0 for missing paths).
 hasSteps:k = cabbageJsonHas(state, "steps")
-stepCount:k = cabbageJsonLen(state, "steps")
+stepCount:k init 0
+if hasSteps == 1 then
+    stepCount = cabbageJsonLen(state, "steps")
+endif
 ```
 
 ## Example
@@ -31,9 +36,14 @@ stepCount:k = cabbageJsonLen(state, "steps")
 ```csound
 instr RestoreSessionData
     state:S = cabbageReadStateData
-    name:S = cabbageJsonGet(state, "preset.name")
-    gain:k = cabbageJsonGet(state, "preset.gain")
-    printf("restored preset %s (gain %f)\n", 1, name, gain)
+    name:S = ""
+    gain:i = 0
+    iHasPreset:i = cabbageJsonHas(state, "preset")
+    if iHasPreset == 1 then
+        name = cabbageJsonGet(state, "preset.name")
+        gain = cabbageJsonGet(state, "preset.gain")
+        printf("restored preset %s (gain %f)\n", 1, name, gain)
+    endif
 endin
 ```
 

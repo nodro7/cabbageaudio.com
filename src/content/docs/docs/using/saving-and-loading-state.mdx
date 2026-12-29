@@ -85,7 +85,11 @@ endin
 instr ReadStateData
     state:S = cabbageReadStateData
     mode:S = cabbageJsonGet(state, "mode")
-    channels:k = cabbageJsonLen(state, "channels")
+    hasChannels:k = cabbageJsonHas(state, "channels")
+    channels:k init 0
+    if hasChannels == 1 then
+        channels = cabbageJsonLen(state, "channels")
+    endif
 endin
 ```
 
