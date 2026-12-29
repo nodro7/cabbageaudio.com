@@ -1,0 +1,43 @@
+---
+title: "cabbageWriteStateData"
+description: "Stores arbitrary JSON data in the plugin's DAW session state."
+---
+
+`cabbageWriteStateData` stores a JSON document in the plugin's generic session state. The host saves this state automatically with the rest of the plugin state (VST3, AU, CLAP), and it can be read back with [cabbageReadStateData](/docs/opcodes/cabbagereadstatedata/).
+
+Unlike a widget or parameter channel, generic state data is not tied to a UI control. Use it for custom UI models, patcher graphs, sequencer patterns, or other application data that should travel with the DAW session.
+
+## Syntax
+
+```csound
+cabbageWriteStateData SJson
+```
+
+### Initialization
+* *SJson* – a valid JSON string to store as the plugin's generic state. The value replaces the previous state. Invalid JSON is ignored, an error is logged, and the existing state is preserved.
+
+This opcode runs at i-time. To modify one field without rebuilding the whole document, read the current state and use the JSON opcodes:
+
+```csound
+state:S = cabbageReadStateData
+updated:S = cabbageJsonSet(state, "preset.name", "New Name")
+cabbageWriteStateData updated
+```
+
+## Example
+
+```csound
+instr SaveSessionData
+    state:S = "{\"preset\":{\"name\":\"Init\",\"gain\":0.5},\"steps\":[0,2,4,7]}"
+    cabbageWriteStateData state
+endin
+```
+
+Read the state back with `cabbageReadStateData` and query it with [`cabbageJsonGet`](/docs/opcodes/cabbagejsonget/), [`cabbageJsonHas`](/docs/opcodes/cabbagejsonhas/), [`cabbageJsonLen`](/docs/opcodes/cabbagejsonlen/), or [`cabbageJsonType`](/docs/opcodes/cabbagejsontype/).
+
+## See Also
+
+- [cabbageReadStateData](/docs/opcodes/cabbagereadstatedata/)
+- [cabbageJsonGet](/docs/opcodes/cabbagejsonget/)
+- [cabbageJsonSet](/docs/opcodes/cabbagejsonset/)
+- [Saving and Loading State](/docs/using/saving-and-loading-state/)

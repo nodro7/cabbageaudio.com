@@ -1,0 +1,47 @@
+---
+title: "cabbageReadStateData"
+description: "Reads the plugin's generic JSON session state."
+---
+
+`cabbageReadStateData` returns the plugin's generic session state as a JSON string. The state is written with [cabbageWriteStateData](/docs/opcodes/cabbagewritestatedata/) and is saved and restored automatically as part of the DAW session state (VST3, AU, CLAP).
+
+If no generic state has been written yet, the opcode returns `"{}"`.
+
+## Syntax
+
+```csound
+SData cabbageReadStateData
+```
+
+### Initialization / Performance
+* *SData* – the plugin's generic state as a JSON string. The plain form can be used at i-time or k-time.
+
+Use the existing JSON opcodes to read fields without parsing the document manually:
+
+```csound
+state:S = cabbageReadStateData
+name:S = cabbageJsonGet(state, "preset.name")
+gain:k = cabbageJsonGet(state, "preset.gain")
+hasSteps:k = cabbageJsonHas(state, "steps")
+stepCount:k = cabbageJsonLen(state, "steps")
+```
+
+## Example
+
+```csound
+instr RestoreSessionData
+    state:S = cabbageReadStateData
+    name:S = cabbageJsonGet(state, "preset.name")
+    gain:k = cabbageJsonGet(state, "preset.gain")
+    printf("restored preset %s (gain %f)\n", 1, name, gain)
+endin
+```
+
+## See Also
+
+- [cabbageWriteStateData](/docs/opcodes/cabbagewritestatedata/)
+- [cabbageJsonGet](/docs/opcodes/cabbagejsonget/)
+- [cabbageJsonHas](/docs/opcodes/cabbagejsonhas/)
+- [cabbageJsonLen](/docs/opcodes/cabbagejsonlen/)
+- [cabbageJsonType](/docs/opcodes/cabbagejsontype/)
+- [Saving and Loading State](/docs/using/saving-and-loading-state/)
