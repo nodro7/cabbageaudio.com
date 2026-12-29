@@ -72,6 +72,29 @@ Not every widget should be saved and restored as part of a preset. Buttons that 
 
 Setting `"preset": false` means the widget's value will not be included in saved state files, and will not be overwritten when state is loaded. The `"session"` flag controls whether the value is saved/restored between plugin sessions by the host.
 
+## Generic plugin state data
+
+For arbitrary JSON data that should be saved with the DAW session but is not tied to a widget, use [`cabbageWriteStateData`](/docs/opcodes/cabbagewritestatedata/) and [`cabbageReadStateData`](/docs/opcodes/cabbagereadstatedata/):
+
+```csound
+instr SaveStateData
+    state:S = "{\"mode\":\"granular\",\"channels\":[1,2,3]}"
+    cabbageWriteStateData state
+endin
+
+instr ReadStateData
+    state:S = cabbageReadStateData
+    mode:S = cabbageJsonGet(state, "mode")
+    hasChannels:k = cabbageJsonHas(state, "channels")
+    channels:k init 0
+    if hasChannels == 1 then
+        channels = cabbageJsonLen(state, "channels")
+    endif
+endin
+```
+
+The document is stored in the host session state, independent of widget channels and preset files. Use the [`cabbageJsonGet`](/docs/opcodes/cabbagejsonget/), [`cabbageJsonHas`](/docs/opcodes/cabbagejsonhas/), [`cabbageJsonLen`](/docs/opcodes/cabbagejsonlen/), [`cabbageJsonType`](/docs/opcodes/cabbagejsontype/), and [`cabbageJsonSet`](/docs/opcodes/cabbagejsonset/) opcodes to query and update it.
+
 ## Custom UI state and string channels
 
 The same session mechanism persists arbitrary text for custom interfaces: declare a channel with `"type": "string"` (e.g. on a hidden widget), push JSON into it with `sendControlData()`, and read it back from the launch dumps. String state round-trips through session and preset saves with no files involved. See [Persisting Custom UI State](/docs/custom-ui/persisting-ui-state/) for the full pattern.
