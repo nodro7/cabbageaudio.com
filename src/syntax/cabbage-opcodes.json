@@ -4,6 +4,7 @@
 	"cabbageAraGetSourceSamples",
 	"cabbageAraGetStateJson",
 	"cabbageAraGetUpdate",
+	"cabbageChanged",
 	"cabbageCreate",
 	"cabbageCreateFileName",
 	"cabbageDump",

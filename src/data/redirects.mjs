@@ -64,6 +64,7 @@ const movedSections = {
 			cabbagearagetsourcesamples: 'cabbagearagetsourcesamples',
 			cabbagearagetstatejson: 'cabbagearagetstatejson',
 			cabbagearagetupdate: 'cabbagearagetupdate',
+			cabbagechanged: 'cabbagechanged',
 			cabbagecreate: 'cabbagecreate',
 			cabbagecreatefilename: 'cabbagecreatefilename',
 			cabbagedump: 'cabbagedump',

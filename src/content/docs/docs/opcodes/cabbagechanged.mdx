@@ -1,0 +1,76 @@
+---
+title: "cabbageChanged"
+description: "Reports which numeric or string channel changed, with optional threshold-crossing modes."
+---
+
+This opcode monitors an array of channels and reports a trigger whenever one of them changes. It can output either the changed channel's name or its index in the input array. Numeric channels can also be monitored for threshold crossings.
+
+The first k-cycle only establishes the baseline from the current channel values, so initial non-zero or non-empty values do not produce a trigger. If multiple channels change in the same k-cycle, one trigger is emitted and the **last** changed channel in the input array is reported. When no channel changes, the trigger is `0` and the channel-name/index output holds the last reported channel.
+
+## Syntax
+```csound
+SChanged, kTrig cabbageChanged SChannels[]
+kIndex, kTrig cabbageChanged SChannels[]
+
+SChanged, kTrig cabbageChanged SChannels[], kThreshold
+kIndex, kTrig cabbageChanged SChannels[], kThreshold
+
+SChanged, kTrig cabbageChanged SChannels[], kThreshold, kMode
+kIndex, kTrig cabbageChanged SChannels[], kThreshold, kMode
+```
+
+### Initialization
+* *SChannels[]* – array of channel names to monitor. Numeric and string channels can be mixed.
+
+### Performance
+* *SChanged* – name of the most recently changed channel, or an empty string before any change.
+* *kIndex* – index of the most recently changed channel in `SChannels[]`, or `0` before any change.
+* *kTrig* – `1` on the k-cycle where a monitored channel changes or crosses a threshold, otherwise `0`.
+* *kThreshold* – optional numeric threshold. When supplied, numeric channels trigger only on a threshold crossing; string channels still trigger on any value change.
+* *kMode* – optional threshold mode, defaulting to `2`:
+  - `0` – upward crossing: old value `<= kThreshold` and new value `> kThreshold`
+  - `1` – downward crossing: old value `>= kThreshold` and new value `< kThreshold`
+  - `2` – either crossing
+
+Channels are tracked by name. New channels added to a k-rate `SChannels[]` array are baselined on first sight, and removed channels are dropped from state.
+
+## Example
+
+```csound
+<Cabbage>
+form caption("Cabbage Changed") size(430, 290) pluginId("tl01") guiMode("queue")
+rslider bounds(10, 10, 100, 100), channel("slider1")
+rslider bounds(110, 10, 100, 100), channel("slider2")
+rslider bounds(210, 10, 100, 100), channel("slider3")
+label bounds(8, 158, 412, 21), channel("label1"), align("left"), text("Most recently changed:")
+</Cabbage>
+<CsoundSynthesizer>
+<CsOptions>
+-n -d
+</CsOptions>
+<CsInstruments>
+ksmps = 32
+
+instr 1
+    SChannels:S[] init 3
+    SChannels[0] = "slider1"
+    SChannels[1] = "slider2"
+    SChannels[2] = "slider3"
+
+    SChanged, kTrig cabbageChanged SChannels
+    kIndex, kTrigIndex cabbageChanged SChannels
+
+    cabbageSet kTrig, "label1", "text", sprintfk("Last changed: %s (index %d)", SChanged, kIndex)
+endin
+</CsInstruments>
+<CsScore>
+i1 0 z
+</CsScore>
+</CsoundSynthesizer>
+```
+
+## See Also
+
+- [cabbageGetValue](/docs/opcodes/cabbagegetvalue/)
+- [cabbageGet](/docs/opcodes/cabbageget/)
+- [cabbageSetValue](/docs/opcodes/cabbagesetvalue/)
