@@ -9,12 +9,15 @@ This opcode will create a new widget based on a JSON object. Note that widgets g
 
 ## Syntax
 ```csound
-cabbageCreate:i(SJson)
+cabbageCreate:i(SJson [, SParent])
 ```
 
 ### Initialization
 * *SJson* – a well-formed JSON string. This will typically look like a JSON object from the Cabbage section JSON array.
- 
+* *SParent* – (optional) the `id` or channel of an existing container widget. When supplied, the new widget is appended to that container's `children` array. Its `bounds` are relative to the parent container, just like children declared in the CSD file. The parent container must already exist; a missing parent or a duplicate widget/channel id rejects the creation and logs an error.
+
+A JSON object may also include a `children` array to create a container and all of its children in a single call. Children are initialized recursively, including their widgets' ranges and numeric or string channels. Channels created this way are available to Csound immediately, for example via `cabbageSetValue`/`cabbageGetValue`.
+
 :::note
 You need to provide a channel and a valid type when creating the string.
 :::  
@@ -25,6 +28,58 @@ You need to provide a channel and a valid type when creating the string.
 <ExampleCode name="cabbageCreate" />
 
 [Download cabbageCreate.csd](/examples/cabbageCreate.csd)
+
+### Creating children inside a container
+
+Create the container in the CSD file (or with an earlier `cabbageCreate` call), then pass its id as the second argument:
+
+```csound
+<Cabbage>
+{
+  "widgets": [
+    { "type": "form", "size": {"width": 640, "height": 420} },
+    { "type": "groupBox", "id": "gridPanel", "bounds": {"left": 20, "top": 20, "width": 400, "height": 300}, "channels": [{"id": "gridPanel"}] }
+  ]
+}
+</Cabbage>
+
+<CsoundSynthesizer>
+<CsInstruments>
+instr 1
+    SWidget sprintf({{
+    {
+      "type": "checkBox",
+      "id": "cell%d",
+      "bounds": {"left": %d, "top": %d, "width": 30, "height": 30},
+      "channels": [{"id": "cell%d"}]
+    }
+    }}, 0, 10, 10, 0)
+    cabbageCreate(SWidget, "gridPanel")
+endin
+</CsInstruments>
+</CsoundSynthesizer>
+```
+
+Children attached this way move, hide and show with their parent. A container tree can also be created atomically with `children` in the JSON passed to `cabbageCreate`:
+
+```json
+{
+  "type": "groupBox",
+  "id": "generatedPanel",
+  "bounds": {"left": 330, "top": 230, "width": 280, "height": 160},
+  "channels": [{"id": "generatedPanel"}],
+  "children": [
+    {
+      "type": "checkBox",
+      "id": "nestedCell",
+      "bounds": {"left": 4, "top": 6, "width": 20, "height": 20},
+      "channels": [{"id": "nestedCell"}]
+    }
+  ]
+}
+```
+
+Nested child values are included when presets and DAW session state are saved and restored.
 
 ### Extended example
 
